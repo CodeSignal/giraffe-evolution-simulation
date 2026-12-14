@@ -1,0 +1,48 @@
+name: Build simulation release
+on:
+  release:
+    types: [created]
+permissions:
+  contents: write
+concurrency:
+  group: simulation-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run pack
+      - name: Check release size
+        run: test "$(stat -c%s release.tar.gz)" -lt 1000000
+      - name: Attach release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" release.tar.gz --clobber
+      - name: Refresh staging alias
+        if: github.event.release.tag_name != 'prerelease'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          newest="$(gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '[.[] | select(.draft == false and .tag_name != "prerelease")][0].tag_name // empty')"
+          if [ "$newest" != "$SOURCE_TAG" ]; then
+            echo "Skipping stale release $SOURCE_TAG; newest is $newest"
+            exit 0
+          fi
+          git tag -f prerelease "${{ github.sha }}"
+          git push origin refs/tags/prerelease --force
+          if gh release view prerelease >/dev/null 2>&1; then
+            gh release edit prerelease --prerelease --target "${{ github.sha }}" --title 'Latest pre-release'
+            gh release upload prerelease release.tar.gz --clobber
+          else
+            gh release create prerelease release.tar.gz --prerelease --target "${{ github.sha }}" --title 'Latest pre-release'
+          fi

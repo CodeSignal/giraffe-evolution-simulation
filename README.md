@@ -1,4 +1,4 @@
-# Giraffe Evolution Simulation
+# CodeSignal Evolutionary Algorithm Simulation
 
 An interactive visual companion for a five-unit genetic algorithm course. **Students edit one file, `solution.py`.** Each practice asks them to implement the function for that task, and the matching visualization shows the result of that function. The course runner executes their Python code and sends its output to this page.
 
@@ -53,3 +53,13 @@ For an author preview with all five buttons, use `?modePicker=1`. The buttons ar
 See [SIMULATION-CONTRACT.md](SIMULATION-CONTRACT.md) for the exact history fields, event format, and launch configuration. Each practice should select its unit mode when it starts; the mode picker is for author preview.
 
 This repository derives from the CodeSignal bespoke template and retains its [license](LICENSE). It has no design-system submodule or graph-traversal code.
+
+## Localization and accessibility
+
+All learner-facing UI copy is in [client/i18n.js](client/i18n.js). The launch locale can come from `?locale=`, `?lang=`, `window.__GIRAFFE_LOCALE__`, or `practice-config.json` (`{"locale":"en"}`). Add translated catalogs to that module as platform translations become available; unsupported locales fall back to English. The document language, title, dynamic labels, status messages, and number formatting follow the resolved locale.
+
+The Fitness canvas supports keyboard inspection with Left/Right Arrow, Enter, and Space. Other mode canvases have a text description of the current event; the evolution chart has a current-value label. The simulation pauses automatically when the user requests reduced motion. Run `npm test` for axe WCAG A/AA checks across all five modes and keyboard/reduced-motion regression tests. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for the audit.
+
+## Release channels
+
+`npm run pack` produces a minified, tree-shaken `release.tar.gz` containing `dist/` and its standalone `npm run start:prod` server. A versioned GitHub release builds and uploads the archive; the release workflow also updates the floating `prerelease` release. The Fitness course base task uses `prerelease` when `APP_ENVIRONMENT=staging` and GitHub `latest` otherwise. Its setup source is mirrored in [course-setup/setup.sh](course-setup/setup.sh). No release is published just by merging code.

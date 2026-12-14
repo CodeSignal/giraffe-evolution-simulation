@@ -1,4 +1,5 @@
 import { advanceRun, createFullRun, createRun, groundFoodSlots, MAX_GENERATIONS, POPULATION_SIZE } from './evolution-model.mjs';
+import { createTranslator } from './i18n.js';
 
 const canvas = document.getElementById('map-canvas');
 const ctx = canvas.getContext('2d');
@@ -9,31 +10,37 @@ let transition = null;
 let previewTimer = null;
 let pendingGeneration = null;
 const demoHistory = createFullRun().history;
-const unitTitles = {
-  fitness: 'Population & fitness',
-  selection: 'Select parents',
-  crossover: 'Combine traits',
-  mutation: 'Mutation adds variation',
-  evolution: 'Watch the herd evolve'
-};
-const unitNotes = {
-  fitness: 'Click a giraffe to see how food and reach affect fitness.',
-  selection: 'Three giraffes compete. The highest score becomes a parent.',
-  crossover: 'An offspring inherits traits from two parents.',
-  mutation: 'A small random change gives the offspring a new neck length.',
-  evolution: 'Watch short necks become rare as grass disappears.'
-};
+const unitTitles = { fitness: 'titleFitness', selection: 'titleSelection', crossover: 'titleCrossover', mutation: 'titleMutation', evolution: 'titleEvolution' };
+const unitNotes = { fitness: 'noteFitness', selection: 'noteSelection', crossover: 'noteCrossover', mutation: 'noteMutation', evolution: 'noteEvolution' };
 const unitAliases = { '1': 'fitness', '2': 'selection', '3': 'crossover', '4': 'mutation', '5': 'evolution' };
 const launchParams = new URLSearchParams(window.location.search);
 let configuredUnit = null;
+let configuredLocale = null;
 try {
   const response = await fetch('/practice-config.json', { cache: 'no-store' });
-  if (response.ok) configuredUnit = (await response.json()).unit;
+  if (response.ok) {
+    const config = await response.json();
+    configuredUnit = config.unit;
+    configuredLocale = config.locale;
+  }
 } catch {
   // A local preview without a config still opens the first practice mode.
 }
 const requestedUnit = launchParams.get('practiceUnit') ?? launchParams.get('unit') ?? window.__GIRAFFE_UNIT__ ?? configuredUnit;
 const showModePicker = launchParams.get('modePicker') === '1';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const { locale, t, number: numberFormat } = createTranslator(
+  launchParams.get('locale') ?? launchParams.get('lang') ?? window.__GIRAFFE_LOCALE__ ?? configuredLocale ?? document.documentElement.lang ?? navigator.language
+);
+document.documentElement.lang = locale;
+document.title = t('appName');
+document.querySelectorAll('[data-i18n]').forEach((element) => {
+  element.textContent = (element.dataset.i18nPrefix ?? '') + t(element.dataset.i18n);
+});
+document.querySelectorAll('[data-i18n-aria-label]').forEach((element) =>
+  element.setAttribute('aria-label', t(element.dataset.i18nAriaLabel)));
+const formatCount = (current, total) => t('count', { current: numberFormat(current), total: numberFormat(total) });
+const formatTrait = (trait, value) => t('traitValue', { trait: t(trait), value: numberFormat(value) });
 let mode = unitTitles[requestedUnit] ? requestedUnit : unitAliases[requestedUnit] ?? 'fitness';
 let lessonExamples = [];
 let lessonStep = 0;
@@ -103,7 +110,7 @@ function renderLessonExample() {
   const example = lessonExamples[lessonStep];
   if (!example) {
     run = { history: [demoHistory[0]] };
-    setStatus('No example is available yet');
+    setStatus(t('noExample'));
     return;
   }
   run = { history: [example.frame] };
@@ -113,14 +120,14 @@ function renderLessonExample() {
     if (selected) {
       const index = example.frame.population.indexOf(selected);
       highlightedIds.set(selected.id, 'focus');
-      $('fitness-number').textContent = String(index + 1);
-      $('fitness-neck').textContent = String(selected.neck);
-      $('fitness-food').textContent = selected.food === 'none' ? 'None' : selected.food === 'leaves' ? 'Leaves' : selected.food === 'grass' ? 'Grass' : 'Unknown';
-      $('fitness-score').textContent = selected.fitness.toFixed(1);
+      $('fitness-number').textContent = numberFormat(index + 1);
+      $('fitness-neck').textContent = numberFormat(selected.neck);
+      $('fitness-food').textContent = t(['none', 'leaves', 'grass'].includes(selected.food) ? selected.food : 'unknown');
+      $('fitness-score').textContent = numberFormat(selected.fitness, 1);
       $('fitness-overlay').hidden = false;
-      setStatus(selected.fed ? 'Fed · fitness ' + selected.fitness.toFixed(1) : 'Hungry · fitness ' + selected.fitness.toFixed(1));
+      setStatus(t(selected.fed ? 'fedFitness' : 'hungryFitness', { score: numberFormat(selected.fitness, 1) }));
     } else {
-      setStatus('Click a giraffe to inspect its fitness');
+      setStatus(t('inspectStatus'));
     }
   } else if (mode === 'selection') {
     const contenders = example.event.contenders.map((id) => example.frame.population.find((giraffe) => giraffe.id === String(id)));
@@ -128,24 +135,24 @@ function renderLessonExample() {
     document.querySelectorAll('.contestant-card').forEach((card, index) => {
       const candidate = contenders[index];
       const number = example.frame.population.indexOf(candidate) + 1;
-      card.querySelector('.contestant-name').textContent = `Giraffe ${number}`;
-      card.querySelector('.contestant-score').textContent = candidate.fitness.toFixed(1);
+      card.querySelector('.contestant-name').textContent = t('giraffeNumber', { number: numberFormat(number) });
+      card.querySelector('.contestant-score').textContent = numberFormat(candidate.fitness, 1);
       card.classList.toggle('winner', candidate.id === String(example.event.winner));
       highlightedIds.set(candidate.id, candidate.id === String(example.event.winner) ? 'winner' : 'contender');
     });
     $('selection-overlay').hidden = false;
     const winner = contenders.find((candidate) => candidate.id === String(example.event.winner));
-    setStatus(`Giraffe ${example.frame.population.indexOf(winner) + 1} wins · highest fitness`);
+    setStatus(t('selectionWin', { number: numberFormat(example.frame.population.indexOf(winner) + 1) }));
   } else if (mode === 'crossover') {
     showCrossover(example.frame, { ...example.next, crossovers: [example.event] });
   } else if (mode === 'mutation') {
     const { event } = example;
     const child = example.frame.population[event.childIndex];
     if (child) highlightedIds.set(child.id, 'focus');
-    $('mutation-before-value').textContent = `Neck ${event.from}`;
-    $('mutation-after-value').textContent = `Neck ${event.to}`;
+    $('mutation-before-value').textContent = formatTrait('neck', event.from);
+    $('mutation-after-value').textContent = formatTrait('neck', event.to);
     $('mutation-overlay').hidden = false;
-    setStatus(`Neck ${event.from} → ${event.to}`);
+    setStatus(t('neckChange', { from: numberFormat(event.from), to: numberFormat(event.to) }));
   }
 }
 
@@ -161,9 +168,12 @@ function setMode(nextMode, updateUrl = true) {
   if (!unitTitles[resolved]) return;
   mode = resolved;
   document.body.dataset.unitMode = mode;
-  $('scene-title').textContent = unitTitles[mode];
-  $('stats-title').textContent = mode === 'evolution' ? 'Evolution' : unitTitles[mode];
-  $('concept-note').textContent = unitNotes[mode];
+  $('scene-title').textContent = t(unitTitles[mode]);
+  $('stats-title').textContent = t(mode === 'evolution' ? 'evolution' : unitTitles[mode]);
+  $('concept-note').textContent = t(unitNotes[mode]);
+  canvas.tabIndex = mode === 'fitness' ? 0 : -1;
+  canvas.setAttribute('role', mode === 'fitness' ? 'button' : 'img');
+  canvas.setAttribute('aria-label', t('mapLabel') + (mode === 'fitness' ? `. ${t('mapInstruction')}` : ''));
   document.querySelectorAll('.mode-switch button').forEach((button) =>
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
   if (updateUrl) {
@@ -173,7 +183,7 @@ function setMode(nextMode, updateUrl = true) {
     window.history.replaceState({}, '', url);
   }
   reset();
-  if (mode === 'evolution') startPlay();
+  if (mode === 'evolution' && !reducedMotion.matches) startPlay();
 }
 
 function reset() {
@@ -194,7 +204,7 @@ function reset() {
     renderLessonExample();
   }
   update();
-  if (mode === 'evolution') setStatus(learnerHistory ? 'Replaying learner evolution' : 'Grass is plentiful');
+  if (mode === 'evolution') setStatus(t(learnerHistory ? 'replaying' : 'grassPlentiful'));
 }
 
 function nextGeneration() {
@@ -204,7 +214,7 @@ function nextGeneration() {
   }
   if (pendingGeneration || transition) return;
   if (current().generation >= lastGeneration()) {
-    setStatus('Long necks can reach the leaves');
+    setStatus(t('leavesReachable'));
     return;
   }
   const previous = current();
@@ -214,7 +224,7 @@ function nextGeneration() {
   pendingGeneration = { from: previous, run: nextRun };
   if (showCrossover(previous, nextRun.history.at(-1))) {
     $('step-btn').disabled = true;
-    previewTimer = setTimeout(commitGeneration, 1800);
+    previewTimer = setTimeout(commitGeneration, reducedMotion.matches ? 0 : 1800);
   } else {
     commitGeneration();
   }
@@ -227,10 +237,10 @@ function commitGeneration() {
   previewTimer = null;
   $('crossover-overlay').hidden = true;
   run = nextRun;
-  transition = { from, to: current(), start: performance.now(), duration: 2200 };
+  transition = reducedMotion.matches ? null : { from, to: current(), start: performance.now(), duration: 2200 };
   update();
   const frame = current();
-  setStatus(frame.groundFood > 8 ? 'Grass is plentiful' : frame.groundFood > 3 ? 'Grass is disappearing' : 'Long necks reach the leaves');
+  setStatus(t(frame.groundFood > 8 ? 'grassPlentiful' : frame.groundFood > 3 ? 'grassDisappearing' : 'leavesReachable'));
 }
 
 function showCrossover(previous, next) {
@@ -252,12 +262,12 @@ function showCrossover(previous, next) {
   if (!example) return false;
 
   const { event, first, second, child } = example;
-  $('parent-a-neck').textContent = `Neck ${first.neck}`;
-  $('parent-a-energy').textContent = `Energy ${first.efficiency}`;
-  $('parent-b-neck').textContent = `Neck ${second.neck}`;
-  $('parent-b-energy').textContent = `Energy ${second.efficiency}`;
-  $('child-neck').textContent = `Neck ${child.neck}`;
-  $('child-energy').textContent = `Energy ${child.efficiency}`;
+  $('parent-a-neck').textContent = formatTrait('neck', first.neck);
+  $('parent-a-energy').textContent = formatTrait('energy', first.efficiency);
+  $('parent-b-neck').textContent = formatTrait('neck', second.neck);
+  $('parent-b-energy').textContent = formatTrait('energy', second.efficiency);
+  $('child-neck').textContent = formatTrait('neck', child.neck);
+  $('child-energy').textContent = formatTrait('energy', child.efficiency);
   $('parent-a-neck').classList.toggle('chosen', event.neckFrom === first.id);
   $('parent-b-neck').classList.toggle('chosen', event.neckFrom === second.id);
   $('parent-a-energy').classList.toggle('chosen', event.efficiencyFrom === first.id);
@@ -268,19 +278,19 @@ function showCrossover(previous, next) {
   }
   const neckParent = event.neckFrom === first.id ? 'A' : 'B';
   const energyParent = event.efficiencyFrom === first.id ? 'A' : 'B';
-  setStatus(`Neck from Parent ${neckParent} · Energy from Parent ${energyParent}`);
+  setStatus(t('neckFromParent', { neckParent, energyParent }));
   return true;
 }
 
 function stop() {
   if (timer) clearTimeout(timer);
   timer = null;
-  $('play-btn').textContent = 'Play';
+  $('play-btn').textContent = t('play');
 }
 
 function startPlay() {
   if (timer || (mode === 'evolution' ? lastGeneration() === 0 : lessonExamples.length < 2)) return;
-  $('play-btn').textContent = 'Pause';
+  $('play-btn').textContent = t('pause');
   timer = setTimeout(autoTick, 900);
 }
 
@@ -305,29 +315,43 @@ function togglePlay() {
   else startPlay();
 }
 
-function setStatus(message) { $('status-text').textContent = message; }
+function setStatus(message) {
+  $('status-text').textContent = message;
+  updateSceneDescription();
+}
+
+function updateSceneDescription() {
+  const frame = current();
+  const fedCount = frame.population.filter((giraffe) => giraffe.fed).length;
+  const status = $('status-text').textContent;
+  $('scene-description').textContent = mode === 'evolution'
+    ? t('sceneSummary', { generation: numberFormat(frame.generation), fed: numberFormat(fedCount), total: numberFormat(POPULATION_SIZE), grass: numberFormat(frame.groundFood), average: numberFormat(frame.averageNeckLength, 1) })
+    : mode === 'fitness'
+      ? t('fitnessSummary', { instruction: t('mapInstruction'), status })
+      : t('lessonSummary', { title: t(unitTitles[mode]), status });
+}
 
 function loadLearnerHistory(history) {
   try {
     if (!Array.isArray(history) || history.length < 1 || history.length > MAX_GENERATIONS + 1) {
-      throw new Error(`History must contain 1 to ${MAX_GENERATIONS + 1} generations.`);
+      throw new Error(t('invalidHistory', { maximum: numberFormat(MAX_GENERATIONS + 1) }));
     }
     const normalized = history.map((entry, generation) => {
       if (!entry || entry.generation !== generation || !Array.isArray(entry.population) || entry.population.length !== POPULATION_SIZE) {
-        throw new Error(`Generation ${generation} must have ${POPULATION_SIZE} giraffes and a matching generation number.`);
+        throw new Error(t('invalidGeneration', { generation: numberFormat(generation), total: numberFormat(POPULATION_SIZE) }));
       }
       const population = entry.population.map((candidate, index) => {
         const neck = Number(candidate.neck_length ?? candidate.neck);
         const efficiency = Number(candidate.energy_efficiency ?? candidate.efficiency ?? 3);
         const fitness = Number(candidate.fitness);
         if (!Number.isFinite(neck) || neck < 1 || neck > 10 || !Number.isFinite(efficiency) || efficiency < 1 || efficiency > 5 || !Number.isFinite(fitness) || fitness < 0 || typeof candidate.fed !== 'boolean') {
-          throw new Error(`Giraffe ${index + 1} in generation ${generation} has invalid traits, fitness, or fed status.`);
+          throw new Error(t('invalidGiraffe', { number: numberFormat(index + 1), generation: numberFormat(generation) }));
         }
         return { id: String(candidate.id ?? `g${generation}-${index}`), neck, efficiency, fitness, fed: candidate.fed, food: candidate.food ?? 'unknown' };
       });
       const groundFood = Number(entry.ground_food ?? entry.groundFood ?? groundFoodSlots(generation));
       if (!Number.isInteger(groundFood) || groundFood < 0 || groundFood > POPULATION_SIZE) {
-        throw new Error(`Generation ${generation} has an invalid ground food count.`);
+        throw new Error(t('invalidGroundFood', { generation: numberFormat(generation) }));
       }
       return {
         generation,
@@ -346,7 +370,7 @@ function loadLearnerHistory(history) {
     setMode(mode, false);
   } catch (error) {
     console.error('Could not load learner evolution history:', error);
-    setStatus(`Could not load learner run: ${error.message}`);
+    setStatus(t('loadError', { message: error.message }));
   }
 }
 
@@ -642,18 +666,20 @@ function renderScene(time = performance.now()) {
 
 function animate(time) {
   renderScene(time);
-  requestAnimationFrame(animate);
+  if (!reducedMotion.matches) requestAnimationFrame(animate);
 }
 
 function update() {
   const frame = current();
-  $('generation-value').textContent = `${frame.generation} / ${lastGeneration()}`;
-  $('grass-value').textContent = `${frame.groundFood} / ${POPULATION_SIZE}`;
-  $('avg-neck-value').textContent = frame.averageNeckLength.toFixed(1);
+  $('generation-value').textContent = formatCount(frame.generation, lastGeneration());
+  $('grass-value').textContent = formatCount(frame.groundFood, POPULATION_SIZE);
+  $('avg-neck-value').textContent = numberFormat(frame.averageNeckLength, 1);
   const fedCount = frame.population.filter((giraffe) => giraffe.fed).length;
-  $('fed-value').textContent = `${fedCount} / ${POPULATION_SIZE}`;
-  $('fed-legend').textContent = `Fed ${fedCount}`;
-  $('hungry-legend').textContent = `Hungry ${POPULATION_SIZE - fedCount}`;
+  $('fed-value').textContent = formatCount(fedCount, POPULATION_SIZE);
+  $('fed-legend').textContent = t('labeledCount', { label: t('fed'), count: numberFormat(fedCount) });
+  $('hungry-legend').textContent = t('labeledCount', { label: t('hungry'), count: numberFormat(POPULATION_SIZE - fedCount) });
+  $('trend-canvas').setAttribute('aria-label', t('chartDescription', { generation: numberFormat(frame.generation), average: numberFormat(frame.averageNeckLength, 1) }));
+  updateSceneDescription();
   $('step-btn').disabled = mode === 'evolution'
     ? frame.generation >= lastGeneration() || Boolean(pendingGeneration || transition)
     : mode === 'fitness' || lessonExamples.length < 2;
@@ -697,6 +723,10 @@ document.querySelector('.mode-switch').hidden = !showModePicker;
 window.setGiraffeUnit = setMode;
 window.addEventListener('resize', () => renderScene());
 requestAnimationFrame(animate);
+reducedMotion.addEventListener('change', () => {
+  if (reducedMotion.matches) { stop(); transition = null; renderScene(0); }
+  else requestAnimationFrame(animate);
+});
 if (Array.isArray(window.__GIRAFFE_HISTORY__)) loadLearnerHistory(window.__GIRAFFE_HISTORY__);
 else setMode(mode, false);
 
