@@ -1,5 +1,5 @@
-// Keep all learner-facing copy in one catalog. Add translated catalogs here as
-// the platform makes them available; unknown locales fall back to English.
+// Keep all learner-facing copy in locale catalogs. Unknown locales and missing
+// keys fall back to English.
 export const messages = {
   en: {
     appName: 'CodeSignal Evolutionary Algorithm Simulation',
@@ -42,12 +42,60 @@ export const messages = {
     invalidGeneration: 'Generation {generation} must have {total} giraffes and a matching generation number.',
     invalidGiraffe: 'Giraffe {number} in generation {generation} has invalid traits, fitness, or fed status.',
     invalidGroundFood: 'Generation {generation} has an invalid ground food count.'
+  },
+  es: {
+    appName: 'Simulación de algoritmos evolutivos de CodeSignal',
+    savanna: 'LA SABANA', evolution: 'Evolución', generation: 'Generación', grass: 'Hierba',
+    averageNeck: 'Cuello promedio', fed: 'Alimentadas', hungry: 'Hambrientas',
+    neckChart: 'Longitud del cuello a lo largo del tiempo',
+    chartDescription: 'Longitud promedio del cuello hasta la generación {generation}: {average}',
+    play: 'Reproducir', pause: 'Pausar', next: 'Siguiente', reset: 'Reiniciar', courseUnit: 'Unidad del curso',
+    modeFitness: 'Aptitud', modeSelection: 'Selección', modeCrossover: 'Cruce',
+    modeMutation: 'Mutación', modeEvolution: 'Evolución',
+    titleFitness: 'Población y aptitud', titleSelection: 'Elegir progenitores',
+    titleCrossover: 'Combinar rasgos', titleMutation: 'La mutación crea variación',
+    titleEvolution: 'Observa cómo evoluciona la manada',
+    noteFitness: 'Selecciona una jirafa para ver cómo la comida y su alcance afectan su aptitud.',
+    noteSelection: 'Compiten tres jirafas. La de mayor puntuación se convierte en progenitora.',
+    noteCrossover: 'La cría hereda rasgos de dos progenitores.',
+    noteMutation: 'Un pequeño cambio aleatorio da a la cría una nueva longitud de cuello.',
+    noteEvolution: 'Observa cómo los cuellos cortos se vuelven menos frecuentes al desaparecer la hierba.',
+    mapLabel: 'Jirafas alimentándose en una sabana',
+    mapInstruction: 'Usa las flechas del teclado para examinar las jirafas.',
+    inspectPrompt: 'Selecciona una jirafa', giraffe: 'Jirafa', neck: 'Cuello', food: 'Comida',
+    fitness: 'Aptitud', none: 'Ninguna', leaves: 'Hojas', unknown: 'Desconocida', energy: 'Energía',
+    selectionTitle: 'La jirafa de mayor aptitud se convierte en progenitora',
+    crossoverTitle: 'Los progenitores transmiten rasgos a una cría',
+    mutationTitle: 'Una nueva longitud de cuello para la cría',
+    parentA: 'Progenitor A', parentB: 'Progenitor B', offspring: 'Cría', inherited: 'Heredado',
+    noExample: 'Todavía no hay ningún ejemplo disponible',
+    inspectStatus: 'Selecciona una jirafa para examinar su aptitud',
+    fedFitness: 'Alimentada · aptitud {score}', hungryFitness: 'Hambrienta · aptitud {score}',
+    selectionWin: 'Gana la jirafa {number} · mayor aptitud',
+    neckChange: 'Cuello {from} → {to}',
+    neckFromParent: 'Cuello del progenitor {neckParent} · energía del progenitor {energyParent}',
+    replaying: 'Reproduciendo la evolución de tu manada',
+    grassPlentiful: 'Hay abundante hierba', grassDisappearing: 'La hierba está desapareciendo',
+    leavesReachable: 'Los cuellos largos alcanzan las hojas',
+    loadError: 'No se pudo cargar tu simulación: {message}',
+    count: '{current} / {total}', labeledCount: '{label}: {count}',
+    number: '{value}', giraffeNumber: 'Jirafa {number}', traitValue: '{trait}: {value}',
+    sceneSummary: 'Generación {generation}. {fed} de {total} jirafas están alimentadas. Hierba: {grass} de {total}. Longitud promedio del cuello: {average}.',
+    fitnessSummary: 'Modo de aptitud. {instruction} {status}',
+    lessonSummary: '{title}. {status}',
+    invalidHistory: 'El historial debe contener entre 1 y {maximum} generaciones.',
+    invalidGeneration: 'La generación {generation} debe tener {total} jirafas y un número de generación correcto.',
+    invalidGiraffe: 'La jirafa {number} de la generación {generation} tiene rasgos, aptitud o estado de alimentación no válidos.',
+    invalidGroundFood: 'La generación {generation} tiene una cantidad de hierba no válida.'
   }
 };
 
 export function createTranslator(locale) {
-  const resolved = Object.keys(messages).find((key) => key.toLowerCase() === String(locale).toLowerCase())
-    ?? Object.keys(messages).find((key) => String(locale).toLowerCase().startsWith(`${key.toLowerCase()}-`))
+  const requested = String(locale).trim().toLowerCase();
+  const aliases = { spanish: 'es', español: 'es', english: 'en', inglés: 'en' };
+  const normalized = aliases[requested] ?? requested;
+  const resolved = Object.keys(messages).find((key) => key.toLowerCase() === normalized)
+    ?? Object.keys(messages).find((key) => normalized.startsWith(`${key.toLowerCase()}-`))
     ?? 'en';
   const catalog = messages[resolved];
   return {

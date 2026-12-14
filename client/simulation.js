@@ -30,7 +30,8 @@ const requestedUnit = launchParams.get('practiceUnit') ?? launchParams.get('unit
 const showModePicker = launchParams.get('modePicker') === '1';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const { locale, t, number: numberFormat } = createTranslator(
-  launchParams.get('locale') ?? launchParams.get('lang') ?? window.__GIRAFFE_LOCALE__ ?? configuredLocale ?? document.documentElement.lang ?? navigator.language
+  launchParams.get('locale') ?? launchParams.get('lang') ?? launchParams.get('language')
+    ?? window.__GIRAFFE_LOCALE__ ?? configuredLocale ?? navigator.language ?? document.documentElement.lang
 );
 document.documentElement.lang = locale;
 document.title = t('appName');

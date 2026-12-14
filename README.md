@@ -56,7 +56,7 @@ This repository derives from the CodeSignal bespoke template and retains its [li
 
 ## Localization and accessibility
 
-All learner-facing UI copy is in [client/i18n.js](client/i18n.js). The launch locale can come from `?locale=`, `?lang=`, `window.__GIRAFFE_LOCALE__`, or `practice-config.json` (`{"locale":"en"}`). Add translated catalogs to that module as platform translations become available; unsupported locales fall back to English. The document language, title, dynamic labels, status messages, and number formatting follow the resolved locale.
+All learner-facing UI copy is in [client/i18n.js](client/i18n.js), with complete English and Spanish catalogs. The launch locale can come from `?locale=`, `?lang=`, `?language=`, `window.__GIRAFFE_LOCALE__`, `practice-config.json` (`{"locale":"es"}`), or the browser language. Add further translated catalogs as platform translations become available; unsupported locales fall back to English. The document language, title, dynamic labels, status messages, and number formatting follow the resolved locale. The browser test checks that `es-ES` translates both initial and interactive text.
 
 The Fitness canvas supports keyboard inspection with Left/Right Arrow, Enter, and Space. Other mode canvases have a text description of the current event; the evolution chart has a current-value label. The simulation pauses automatically when the user requests reduced motion. Run `npm test` for axe WCAG A/AA checks across all five modes and keyboard/reduced-motion regression tests. See [ACCESSIBILITY.md](ACCESSIBILITY.md) for the audit.
 

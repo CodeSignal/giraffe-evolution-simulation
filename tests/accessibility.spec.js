@@ -1,5 +1,33 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { messages } from '../client/i18n.js';
+
+test('Spanish catalog covers every English UI key', () => {
+  expect(Object.keys(messages.es).sort()).toEqual(Object.keys(messages.en).sort());
+});
+
+test('browser language translates static and dynamic UI text', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'es-ES' });
+  const page = await context.newPage();
+  await page.goto('/?unit=1');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Simulación de algoritmos evolutivos de CodeSignal');
+  await expect(page.getByText('Selecciona una jirafa', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /jirafas alimentándose/i }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('status')).toContainText(/aptitud/i);
+  await context.close();
+});
+
+test('launch locale overrides browser language and unsupported locales fall back', async ({ page }) => {
+  await page.goto('/?unit=2&locale=es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.locator('#scene-title')).toHaveText('Elegir progenitores');
+  await expect(page.getByRole('status')).toContainText('Gana la jirafa');
+  await page.goto('/?unit=2&locale=fr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('#scene-title')).toHaveText('Select parents');
+});
 
 for (let unit = 1; unit <= 5; unit += 1) {
   test(`unit ${unit} has no detectable WCAG A/AA violations`, async ({ page }) => {
