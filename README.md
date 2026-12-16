@@ -29,6 +29,8 @@ The visualizer does not run Python. A CodeSignal course runner needs to:
 
 The repository opens with a deterministic demonstration when no learner history is available. The current Fitness practice writes `/giraffe-history.json` after running `solution.py`; the page reloads that file while the preview is open. Other practices still need their own runner bridges to turn selection, crossover, mutation, and evolution results into history and event records.
 
+The **?** button opens a short help dialog for the selected mode. It explains what the learner is seeing and how to use that mode's controls. The help text is available in English and Spanish.
+
 ## Run locally
 
 ```bash

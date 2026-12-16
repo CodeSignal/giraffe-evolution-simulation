@@ -34,6 +34,7 @@
           <button id="play-btn" type="button" class="button button-primary button-small">Pause</button>
           <button id="step-btn" type="button" class="button button-secondary button-small" data-i18n="next">Next</button>
           <button id="reset-btn" type="button" class="button button-text button-small" data-i18n="reset">Reset</button>
+          <button id="help-btn" type="button" class="help-button" aria-haspopup="dialog" aria-label="Help" data-i18n-aria-label="helpLabel">?</button>
         </div>
       </div>
       <nav class="mode-switch" aria-label="Course unit" data-i18n-aria-label="courseUnit">
@@ -88,6 +89,14 @@
       <p id="concept-note" class="concept-note">Each new herd inherits its neck lengths from the previous generation.</p>
     </section>
   </main>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title" aria-describedby="help-mode-help">
+    <div class="help-heading">
+      <h2 id="help-title" data-i18n="helpTitle">How to use this view</h2>
+      <button id="help-close" type="button" class="help-close" aria-label="Close help" data-i18n-aria-label="helpClose">×</button>
+    </div>
+    <p id="help-mode-help"></p>
+    <p id="help-control-help"></p>
+  </dialog>
   <script type="module" src="./simulation.js"></script>
 </body>
 </html>

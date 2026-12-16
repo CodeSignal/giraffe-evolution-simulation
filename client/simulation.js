@@ -12,6 +12,13 @@ let pendingGeneration = null;
 const demoHistory = createFullRun().history;
 const unitTitles = { fitness: 'titleFitness', selection: 'titleSelection', crossover: 'titleCrossover', mutation: 'titleMutation', evolution: 'titleEvolution' };
 const unitNotes = { fitness: 'noteFitness', selection: 'noteSelection', crossover: 'noteCrossover', mutation: 'noteMutation', evolution: 'noteEvolution' };
+const helpCopy = {
+  fitness: ['helpFitness', 'helpFitnessControls'],
+  selection: ['helpSelection', 'helpSelectionControls'],
+  crossover: ['helpCrossover', 'helpCrossoverControls'],
+  mutation: ['helpMutation', 'helpMutationControls'],
+  evolution: ['helpEvolution', 'helpEvolutionControls']
+};
 const unitAliases = { '1': 'fitness', '2': 'selection', '3': 'crossover', '4': 'mutation', '5': 'evolution' };
 const launchParams = new URLSearchParams(window.location.search);
 let configuredUnit = null;
@@ -172,6 +179,7 @@ function setMode(nextMode, updateUrl = true) {
   $('scene-title').textContent = t(unitTitles[mode]);
   $('stats-title').textContent = t(mode === 'evolution' ? 'evolution' : unitTitles[mode]);
   $('concept-note').textContent = t(unitNotes[mode]);
+  updateHelp();
   canvas.tabIndex = mode === 'fitness' ? 0 : -1;
   canvas.setAttribute('role', mode === 'fitness' ? 'button' : 'img');
   canvas.setAttribute('aria-label', t('mapLabel') + (mode === 'fitness' ? `. ${t('mapInstruction')}` : ''));
@@ -185,6 +193,12 @@ function setMode(nextMode, updateUrl = true) {
   }
   reset();
   if (mode === 'evolution' && !reducedMotion.matches) startPlay();
+}
+
+function updateHelp() {
+  const [modeKey, controlsKey] = helpCopy[mode];
+  $('help-mode-help').textContent = t(modeKey);
+  $('help-control-help').textContent = t(controlsKey);
 }
 
 function reset() {
@@ -718,6 +732,21 @@ canvas.addEventListener('keydown', (event) => {
 $('step-btn').addEventListener('click', () => { stop(); nextGeneration(); });
 $('play-btn').addEventListener('click', togglePlay);
 $('reset-btn').addEventListener('click', reset);
+const helpDialog = $('help-dialog');
+let resumeAfterHelp = false;
+$('help-btn').addEventListener('click', () => {
+  resumeAfterHelp = Boolean(timer);
+  if (resumeAfterHelp) stop();
+  updateHelp();
+  helpDialog.showModal();
+  $('help-close').focus();
+});
+$('help-close').addEventListener('click', () => helpDialog.close());
+helpDialog.addEventListener('close', () => {
+  $('help-btn').focus();
+  if (resumeAfterHelp) startPlay();
+  resumeAfterHelp = false;
+});
 document.querySelectorAll('.mode-switch button').forEach((button) =>
   button.addEventListener('click', () => setMode(button.dataset.mode)));
 document.querySelector('.mode-switch').hidden = !showModePicker;
